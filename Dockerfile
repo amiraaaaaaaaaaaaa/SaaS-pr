@@ -19,7 +19,10 @@ RUN DJANGO_SECRET_KEY=build-only python manage.py vendor_pull
 # the manifest storage cannot resolve. Only output.css is actually referenced.
 RUN DJANGO_SECRET_KEY=build-only python manage.py collectstatic --noinput --ignore=input.css
 
+# Threads, not more processes: while one request waits for Stripe or the
+# database, the others go on. The sign-in limits are kept in this process's
+# memory, so a second process would count separately.
 # Runs when the container starts and the database is available. If a migration
 # fails, stop here instead of serving the site with a wrong database.
 CMD python manage.py migrate --no-input && \
-    exec gunicorn amircfe.wsgi:application --bind "[::]:${PORT:-8000}"
+    exec gunicorn amircfe.wsgi:application --threads 4 --bind "[::]:${PORT:-8000}"

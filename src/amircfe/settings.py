@@ -231,11 +231,13 @@ AUTHENTICATION_BACKENDS = [
 
 
 
-SOCIALACCOUNT_PROVIDERS = {
-        "github": {
-            "VERIFIED_EMAIL" : True
-        }
-}
+SOCIALACCOUNT_PROVIDERS = {"github": {}}
+
+# Someone who signed up with a password can also use the GitHub button, if GitHub
+# has confirmed the same email. Never add VERIFIED_EMAIL here: it would trust
+# unconfirmed addresses too, and anyone could type someone else's.
+SOCIALACCOUNT_EMAIL_AUTHENTICATION = True
+SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True
 
 # "Log in with GitHub". Leave these empty if the GitHub app is saved in the admin
 # instead: allauth fails when it finds the same app in both places.

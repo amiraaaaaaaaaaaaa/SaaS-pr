@@ -1,4 +1,4 @@
-from django.urls import path, include
+from django.urls import path
 from .views import profile_detail_view, profile_list_view
 
 

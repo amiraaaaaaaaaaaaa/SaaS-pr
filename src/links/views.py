@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
 from django.db.models import Count
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -12,6 +13,9 @@ from subscriptions.models import UserSubs
 from . import services
 from .forms import LinkForm
 from .models import Link
+
+
+LINKS_PER_PAGE = 20
 
 
 def short_url(request, link):
@@ -30,19 +34,22 @@ def dashboard_view(request):
         messages.success(request, "Your short link is ready.")
         return redirect(link)
 
-    links = list(request.user.links.annotate(total=Count("clicks")))
-    for link in links:
+    # Counting drops the model's default order, so ask for it again.
+    newest_first = request.user.links.annotate(total=Count("clicks")).order_by("-created_at", "-id")
+    page = Paginator(newest_first, LINKS_PER_PAGE).get_page(request.GET.get("page"))
+    for link in page:
         link.short = short_url(request, link)
         link.label = link.short.split("://")[1]
     current = UserSubs.objects.filter(
         user=request.user, active=True, subscription__isnull=False
     ).select_related("subscription").first()
     pro = services.is_pro(request.user)
+    used = page.paginator.count
     return render(request, "links/dashboard.html", {
-        "form": form, "links": links, "current": current, "is_pro": pro,
+        "form": form, "links": page, "current": current, "is_pro": pro,
         "free_links": services.FREE_LINKS,
-        "used": f"{len(links)} of {services.FREE_LINKS} links used",
-        "can_add": pro or len(links) < services.FREE_LINKS,
+        "used": f"{used} of {services.FREE_LINKS} links used",
+        "can_add": pro or used < services.FREE_LINKS,
     })
 
 

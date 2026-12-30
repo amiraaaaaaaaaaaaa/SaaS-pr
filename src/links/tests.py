@@ -150,3 +150,18 @@ class StatsTests(LinkTestCase):
         self.assertEqual(self.client.get(url).status_code, 405)
         self.assertRedirects(self.client.post(url), reverse("links"))
         self.assertFalse(Link.objects.exists())
+
+
+class PagesTests(LinkTestCase):
+    def test_many_links_are_split_into_pages(self):
+        self.make_pro()
+        Link.objects.bulk_create(
+            [Link(owner=self.user, target=f"https://example.com/{n}") for n in range(20)]
+        )
+        first = self.client.get(reverse("links"))
+        self.assertEqual(len(first.context["links"]), 20)
+        self.assertContains(first, "Page 1 of 2")
+        self.assertEqual(first.context["links"][0].target, "https://example.com/19")
+        self.assertEqual(len(self.client.get(reverse("links") + "?page=2").context["links"]), 1)
+        # A wrong page number must not break the page.
+        self.assertEqual(self.client.get(reverse("links") + "?page=abc").status_code, 200)

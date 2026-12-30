@@ -27,7 +27,6 @@ from .views import (home_view,
 
 urlpatterns = [
     path('', home_view, name='home'),
-    path('hello-world/', home_view),
     # allauth owns authentication; these keep the old URLs working.
     path('login/', RedirectView.as_view(pattern_name='account_login', permanent=False)),
     path("register/", RedirectView.as_view(pattern_name='account_signup', permanent=False)),
@@ -38,7 +37,6 @@ urlpatterns = [
     path('protected/user-only/' , user_only_view),
     path('protected/staff-only/' , staff_only_view),
     path('profiles/', include('profiles.urls')),#for accounts login and signing up
-    path('home_page/', home_view),
     path('', include('subscriptions.urls')),
     path('', include('links.urls')),
     path('protected/pro/', pro_only_view, name='pro_only'),
