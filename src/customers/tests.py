@@ -85,6 +85,17 @@ class EmailConfirmedTests(TestCase):
         self.assertIsNone(self.customer.stripe_id)
 
 
+    @patch("helpers.billing.create_customer", return_value="cus_test123")
+    def test_confirming_does_not_confirm_another_user_with_the_same_email(self, mock_create):
+        other = User.objects.create_user("mallory", email="carol@example.com")
+        other_customer = Customer.objects.create(user=other, init_email="carol@example.com")
+
+        self.confirm()
+
+        other_customer.refresh_from_db()
+        self.assertFalse(other_customer.init_email_confirmed)
+
+
 class CustomerSaveTests(TestCase):
     @patch("helpers.billing.create_customer", return_value="cus_test123")
     def test_unconfirmed_customer_never_reaches_stripe(self, mock_create):

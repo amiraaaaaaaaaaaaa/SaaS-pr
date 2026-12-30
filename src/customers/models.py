@@ -54,6 +54,8 @@ def allauth_email_confirmed_handler(request, email_address, *args, **kwargs):
     """Confirming the address is what triggers Stripe customer creation, via
     Customer.save()."""
     qs = Customer.objects.filter(
+        # Match the user too: someone else may have typed the same address.
+        user=email_address.user,
         init_email=email_address.email,
         init_email_confirmed=False,
     )

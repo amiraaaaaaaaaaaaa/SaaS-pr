@@ -157,6 +157,11 @@ EMAIL_USE_SSL=config("EMAIL_USE_SSL", cast=bool, default=False)
 EMAIL_HOST_USER=config("EMAIL_HOST_USER", cast=str, default=None)
 EMAIL_HOST_PASSWORD=config("EMAIL_HOST_PASSWORD", cast=str, default=None)
 
+if DEBUG and not EMAIL_HOST_USER:
+    # No mail account set up locally: print emails (such as the confirmation
+    # link) in the terminal instead of failing at signup.
+    EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+
 
 ADMINS = [
     ('Amir', 'a56131494@gmail.com')

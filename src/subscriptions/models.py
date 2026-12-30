@@ -120,7 +120,8 @@ class UserSubs(models.Model):
 
 def user_sub_post_save(sender, instance, *args, **kwargs):
     user = instance.user
-    subscription_obj = instance.subscription
+    # An inactive subscription gives no access, same as having none.
+    subscription_obj = instance.subscription if instance.active else None
 
     groups_ids = []
     if subscription_obj is not None:

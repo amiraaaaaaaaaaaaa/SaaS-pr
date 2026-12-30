@@ -112,3 +112,12 @@ class UserSubsSignalTests(StripeMockedTestCase):
         user_sub.subscription = self.sub
         user_sub.save()
         self.assertEqual(self.user_group_names(), {"pro-group"})
+
+    def test_inactive_subscription_removes_access(self):
+        user_sub = UserSubs.objects.create(user=self.user, subscription=self.sub)
+        self.assertEqual(self.user_group_names(), {"pro-group"})
+
+        user_sub.active = False
+        user_sub.save()
+
+        self.assertEqual(self.user_group_names(), set())
