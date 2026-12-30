@@ -154,12 +154,12 @@ EMAIL_HOST=config("EMAIL_HOST", cast=str,default='smtp.gmail.com')
 EMAIL_PORT=config("EMAIL_PORT",cast=str, default='587')
 EMAIL_USE_TLS=config("EMAIL_USE_TLS", cast=bool, default=True)
 EMAIL_USE_SSL=config("EMAIL_USE_SSL", cast=bool, default=False)
-EMAIL_HOST_USER=config("EMAIL_HOST_USER", cast=str, default=None)
-EMAIL_HOST_PASSWORD=config("EMAIL_HOST_PASSWORD", cast=str, default=None)
+EMAIL_HOST_USER=config("EMAIL_HOST_USER", cast=str, default="")
+EMAIL_HOST_PASSWORD=config("EMAIL_HOST_PASSWORD", cast=str, default="")
 
-if DEBUG and not EMAIL_HOST_USER:
-    # No mail account set up locally: print emails (such as the confirmation
-    # link) in the terminal instead of failing at signup.
+if not EMAIL_HOST_USER:
+    # No mail account set up: print emails (such as the confirmation link) in
+    # the terminal or the server log instead.
     EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 
 
@@ -191,6 +191,7 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LOGIN_URL = "/accounts/login/"
 LOGIN_REDIRECT_URL = "/"
+ACCOUNT_ADAPTER = "customers.adapter.AccountAdapter"
 ACCOUNT_EMAIL_SUBJECT_PREFIX = "[CFE]"
 ACCOUNT_LOGIN_METHODS = {'email', 'username'}
 ACCOUNT_SIGNUP_FIELDS = ['email*', 'username*', 'password1*', 'password2*']
@@ -210,6 +211,15 @@ SOCIALACCOUNT_PROVIDERS = {
             "VERIFIED_EMAIL" : True
         }
 }
+
+# "Log in with GitHub". Leave these empty if the GitHub app is saved in the admin
+# instead: allauth fails when it finds the same app in both places.
+GITHUB_CLIENT_ID = config("GITHUB_CLIENT_ID", cast=str, default="")
+if GITHUB_CLIENT_ID:
+    SOCIALACCOUNT_PROVIDERS["github"]["APPS"] = [{
+        "client_id": GITHUB_CLIENT_ID,
+        "secret": config("GITHUB_CLIENT_SECRET", cast=str, default=""),
+    }]
 
 # Internationalization
 # https://docs.djangoproject.com/en/5.0/topics/i18n/

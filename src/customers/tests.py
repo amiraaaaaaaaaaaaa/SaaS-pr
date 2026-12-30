@@ -1,9 +1,14 @@
+import re
+from smtplib import SMTPException
 from unittest.mock import patch
 
 from allauth.account.models import EmailAddress
 from allauth.account.signals import email_confirmed, user_signed_up
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.core import mail
+from django.core.cache import cache
+from django.test import TestCase, override_settings
+from django.urls import reverse
 
 from .models import Customer
 
@@ -107,3 +112,35 @@ class CustomerSaveTests(TestCase):
     def test_str(self, mock_create):
         user = User.objects.create_user("erin", email="erin@example.com")
         self.assertEqual(str(Customer.objects.create(user=user)), "erin")
+
+
+@override_settings(STORAGES={
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+})
+class SignupPageTests(TestCase):
+    """Goes through the real signup form, not only the signal."""
+
+    def setUp(self):
+        # allauth limits how often it emails one address, and counts in the cache.
+        cache.clear()
+
+    def sign_up(self):
+        return self.client.post(reverse("account_signup"), {
+            "email": "frank@example.com", "username": "frank",
+            "password1": "S3cure-pass-99", "password2": "S3cure-pass-99",
+        })
+
+    @patch("helpers.billing.create_customer", return_value="cus_test123")
+    def test_sign_up_then_confirm_the_email(self, mock_create):
+        self.assertEqual(self.sign_up().status_code, 302)
+        link = re.search(r"/accounts/confirm-email/\S+", mail.outbox[0].body)[0]
+        self.client.post(link)
+        self.assertEqual(Customer.objects.get().stripe_id, "cus_test123")
+
+    def test_mail_server_down_does_not_break_signup(self):
+        with (
+            patch("django.core.mail.EmailMessage.send", side_effect=SMTPException("down")),
+            self.assertLogs("customers.adapter", level="ERROR"),
+        ):
+            self.assertEqual(self.sign_up().status_code, 302)
+        self.assertTrue(Customer.objects.filter(user__username="frank").exists())
