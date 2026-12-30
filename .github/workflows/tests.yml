@@ -1,0 +1,57 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      # Same kind of database as production, not SQLite.
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-retries 10
+    env:
+      DJANGO_SECRET_KEY: only-for-tests
+      DJANGO_DEBUG: "1"
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+    defaults:
+      run:
+        working-directory: src
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r ../requirements.txt
+      - name: Check that no migration is missing
+        run: python manage.py makemigrations --check --dry-run
+      - run: python manage.py test
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t saas .
+      - name: Start it like production and open the pages
+        run: |
+          docker run -d --name saas -p 8000:8000 -e DJANGO_SECRET_KEY=only-for-tests saas
+          for page in / /pricing/ /accounts/login/ /accounts/signup/; do
+            curl --fail --silent --show-error --output /dev/null \
+              --retry 15 --retry-delay 2 --retry-all-errors \
+              -H "Host: test.railway.app" -H "X-Forwarded-Proto: https" \
+              "http://localhost:8000$page" && echo "ok $page"
+          done
+      - if: failure()
+        run: docker logs saas
