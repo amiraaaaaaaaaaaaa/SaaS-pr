@@ -24,7 +24,9 @@ class Customer(models.Model):
 
     def save(self, *args, **kwargs):
         # Only bill against an address the user has actually proven they own.
-        if not self.stripe_id and self.init_email_confirmed and self.init_email:
+        # If the site cannot send email, nobody can prove it, so accept any.
+        can_bill = self.init_email_confirmed or not settings.EMAIL_IS_SET_UP
+        if not self.stripe_id and can_bill and self.init_email:
             # Never let a Stripe outage take down a user save -- the record
             # is written without a stripe_id and can be backfilled later.
             try:

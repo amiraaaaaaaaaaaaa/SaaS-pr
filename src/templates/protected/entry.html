@@ -1,15 +1,18 @@
 {% extends "base.html" %}
 
+{% block body_class %}sheet{% endblock body_class %}
+
 {% block content %}
-
-<h1>
-    Enter the password
-</h1>
-
-<form method="POST"> {%csrf_token%}
-    <input type="password", name="code", placeholder="Enter the code" />
-    <button type="submit">Submit</button>
-</form>
-
-
+<div class="center">
+    <div class="card">
+        <h1>Enter the code</h1>
+        <p>This page is protected.</p>
+        <form method="POST">
+            {% csrf_token %}
+            <label class="label" for="code">Code</label>
+            <input type="password" name="code" id="code" class="input">
+            <button type="submit" class="btn btn-primary">Open</button>
+        </form>
+    </div>
+</div>
 {% endblock content %}

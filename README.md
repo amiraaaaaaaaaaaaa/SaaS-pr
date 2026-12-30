@@ -7,7 +7,8 @@ the pages that their plan includes.
 
 ## How a payment gives access
 
-1. The user signs up. Confirming the email creates a customer in Stripe.
+1. The user signs up. Confirming the email creates a customer in Stripe. If the
+   site cannot send email, signing up is enough.
 2. On `/pricing/` they press Subscribe and pay on a page hosted by Stripe, so
    card numbers never reach this app.
 3. Stripe calls `/webhooks/stripe/`. The app checks the signature, then asks
@@ -57,8 +58,7 @@ To try a payment:
 2. With the [Stripe CLI](https://docs.stripe.com/stripe-cli), run
    `stripe listen --forward-to localhost:8000/webhooks/stripe/`, put the
    `whsec_...` value in `src/.env`, and restart the server.
-3. Sign up as a new user, open the confirmation link printed in the terminal,
-   and subscribe with the test card `4242 4242 4242 4242`.
+3. Sign up as a new user and subscribe with the test card `4242 4242 4242 4242`.
 
 In production, add a webhook endpoint for `/webhooks/stripe/` in the Stripe
 dashboard with the events `checkout.session.completed` and
@@ -80,5 +80,7 @@ image.
 
 ## Known limits
 
+- Without an email service, nobody proves that they own their address. Set
+  `BREVO_API_KEY` before you take real money.
 - Prices are in US dollars only.
 - Webhooks are handled inside the request. With many users, a queue would be better.

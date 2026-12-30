@@ -3,6 +3,8 @@ from django.contrib import messages
 from django.shortcuts import redirect, render
 from django.contrib.auth.decorators import login_required
 from django.contrib.admin.views.decorators import staff_member_required
+from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from subscriptions.models import UserSubs
 from visits.models import PageVisit
 from django.conf import settings
@@ -66,4 +68,15 @@ def pro_only_view(request, *args, **kwargs):
     if not request.user.has_perm("subscriptions.pro"):
         messages.error(request, "This page is for the Pro plan.")
         return redirect("pricing")
-    return render(request, "protected/user-only.html")
+    return render(request, "protected/pro.html")
+
+
+def csrf_failure_view(request, reason=""):
+    """Logging in replaces the CSRF token, so a form opened before that in
+    another tab stops working. Explain it instead of Django's bare 403 page."""
+    came_from = request.META.get("HTTP_REFERER", "")
+    is_ours = url_has_allowed_host_and_scheme(
+        came_from, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    )
+    context = {"retry_url": came_from if is_ours else reverse("home")}
+    return render(request, "403_csrf.html", context, status=403)

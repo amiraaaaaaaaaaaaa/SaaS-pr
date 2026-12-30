@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+
+{% block body_class %}sheet{% endblock body_class %}
+{% block head_title %}{{ heading }} - SaaS{% endblock head_title %}
+
+{% block content %}
+<div class="center">
+    <div class="card">
+        <h1>{% block heading %}{{ heading }}{% endblock heading %}</h1>
+        <p>{% block text %}{{ text }}{% endblock text %}</p>
+        {% block action %}<a href="{% url 'home' %}" class="btn btn-primary">Go to the home page</a>{% endblock action %}
+    </div>
+</div>
+{% endblock content %}

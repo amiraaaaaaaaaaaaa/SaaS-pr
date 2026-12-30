@@ -1,0 +1,5 @@
+{% extends "error.html" %}
+{% block head_title %}This page is out of date - SaaS{% endblock head_title %}
+{% block heading %}This page is out of date{% endblock heading %}
+{% block text %}You signed in or out in another tab after you opened it. Nothing was changed. Open the page again and repeat your last click.{% endblock text %}
+{% block action %}<a href="{{ retry_url }}" class="btn btn-primary">Open the page again</a>{% endblock action %}

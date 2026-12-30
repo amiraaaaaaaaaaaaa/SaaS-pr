@@ -1,6 +1,7 @@
 import logging
 
 from allauth.account.adapter import DefaultAccountAdapter
+from anymail.exceptions import AnymailError
 
 logger = logging.getLogger(__name__)
 
@@ -11,5 +12,5 @@ class AccountAdapter(DefaultAccountAdapter):
         # the signup working: the user can ask for the email again later.
         try:
             super().send_mail(template_prefix, email, context)
-        except OSError:  # network errors, and every SMTPException
+        except (OSError, AnymailError):  # network, SMTP and Brevo errors
             logger.exception("Could not send the email %s", template_prefix)

@@ -1,21 +1,17 @@
 {% extends 'base.html' %}
 
-
 {% block head_title %}Users - {{ block.super }}{% endblock head_title %}
 
-
 {% block content %}
-<h1 class="text-lg font-medium">{{ instance.username }}</h1>
-
-{% if perms.auth.view_user %}
-
-<div>
-    {{ instance.first_name }} - {{ instance.last_name }}
-    {{ instance.last_login }}
-</div>
-{% else %}
-<div>
-    You are not allowed to see that</div>
-{% endif %}
-
+<section class="wrap section">
+    <h1>{{ instance.username }}</h1>
+    {% if perms.auth.view_user %}
+    <ul class="list">
+        <li style="padding-block: 14px">Name: {{ instance.get_full_name|default:"not set" }}</li>
+        <li style="padding-block: 14px">Last login: {{ instance.last_login|default:"never" }}</li>
+    </ul>
+    {% else %}
+    <p style="margin-top: 14px">You are not allowed to see that</p>
+    {% endif %}
+</section>
 {% endblock content %}

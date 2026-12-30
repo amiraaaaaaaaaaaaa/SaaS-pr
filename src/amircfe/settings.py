@@ -57,6 +57,9 @@ else:
     CSRF_COOKIE_SECURE = True
 
 
+CSRF_FAILURE_VIEW = "amircfe.views.csrf_failure_view"
+
+
 # Application definition
 
 INSTALLED_APPS = [
@@ -83,6 +86,7 @@ INSTALLED_APPS = [
     'allauth.socialaccount',
     'allauth.socialaccount.providers.github',
     'widget_tweaks',
+    'anymail',
 ]
 
 MIDDLEWARE = [
@@ -114,6 +118,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'customers.context_processors.site_status',
             ],
             'loaders': [
                 'django.template.loaders.filesystem.Loader',
@@ -157,10 +162,19 @@ EMAIL_USE_SSL=config("EMAIL_USE_SSL", cast=bool, default=False)
 EMAIL_HOST_USER=config("EMAIL_HOST_USER", cast=str, default="")
 EMAIL_HOST_PASSWORD=config("EMAIL_HOST_PASSWORD", cast=str, default="")
 
-if not EMAIL_HOST_USER:
-    # No mail account set up: print emails (such as the confirmation link) in
-    # the terminal or the server log instead.
+# Railway blocks SMTP on its free plan, so there the email goes through Brevo's
+# HTTPS API instead. The sender address must be verified in Brevo.
+BREVO_API_KEY = config("BREVO_API_KEY", cast=str, default="")
+DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL", cast=str, default=EMAIL_HOST_USER or "webmaster@localhost")
+
+EMAIL_IS_SET_UP = True
+if BREVO_API_KEY:
+    EMAIL_BACKEND = "anymail.backends.brevo.EmailBackend"
+    ANYMAIL = {"BREVO_API_KEY": BREVO_API_KEY}
+elif not EMAIL_HOST_USER:
+    # No mail account set up: print emails in the terminal or the server log.
     EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+    EMAIL_IS_SET_UP = False
 
 
 ADMINS = [
@@ -191,8 +205,12 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LOGIN_URL = "/accounts/login/"
 LOGIN_REDIRECT_URL = "/"
+# After confirming the email, go on to choosing a plan.
+ACCOUNT_EMAIL_CONFIRMATION_AUTHENTICATED_REDIRECT_URL = "/pricing/"
 ACCOUNT_ADAPTER = "customers.adapter.AccountAdapter"
 ACCOUNT_EMAIL_SUBJECT_PREFIX = "[CFE]"
+# Nobody can confirm an email that was never sent, so do not ask for it then.
+ACCOUNT_EMAIL_VERIFICATION = "optional" if EMAIL_IS_SET_UP else "none"
 ACCOUNT_LOGIN_METHODS = {'email', 'username'}
 ACCOUNT_SIGNUP_FIELDS = ['email*', 'username*', 'password1*', 'password2*']
 

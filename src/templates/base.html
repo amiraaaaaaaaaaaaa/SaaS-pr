@@ -1,14 +1,26 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block head_title %}SaaS{% endblock head_title %}</title>
     {% include 'base/css.html' %}
 </head>
-<body>
+<body class="{% block body_class %}{% endblock body_class %}">
     {% include 'nav/navbar.html' %}
-    {% include 'base/messages.html' with messages=messages %}
-    {% block content %}
-    {% endblock content %}
+    <main>
+        {% include 'base/messages.html' with messages=messages %}
+        {% block page %}
+        {% block content %}
+        {% endblock content %}
+        {% endblock page %}
+    </main>
+    <footer class="foot">
+        <div class="wrap">
+            <span>SaaS, a learning project</span>
+            {% if not payments_are_live %}<span>Payments run in Stripe test mode</span>{% endif %}
+        </div>
+    </footer>
     {% include 'base/js.html' %}
 </body>
 </html>

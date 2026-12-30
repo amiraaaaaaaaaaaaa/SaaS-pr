@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 
+{% block body_class %}sheet{% endblock body_class %}
+
 {% block content %}
-
-<h1>
-    You are in
-</h1>
-
-<form method="POST"> {%csrf_token%}
-</form>
-
-
+<div class="center">
+    <div class="card">
+        <h1>You are in</h1>
+        <p>You have access to this page.</p>
+        <a href="{% url 'home' %}" class="btn btn-primary">Go to the home page</a>
+    </div>
+</div>
 {% endblock content %}

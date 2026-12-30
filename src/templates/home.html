@@ -1,26 +1,53 @@
 {% extends 'base.html' %}
 
-
 {% block head_title %}{{ page_title }} - {{ block.super }}{% endblock head_title %}
 
-
 {% block content %}
-<div class="max-w-screen-xl mx-auto p-4">
-    {% if user.is_authenticated %}
-    <h1 class="text-2xl font-bold mb-4">Hello, {{ user.username }}</h1>
+{% if user.is_authenticated %}
+<section class="wrap section dash">
+    <div>
+        <h1>Hello, {{ user.username }}</h1>
+        {% if current %}
+        <p>Your {{ current.subscription.name }} is active.</p>
+        <div class="actions">
+            <a href="{% url 'pro_only' %}" class="btn btn-primary">Open the Pro page</a>
+            <a href="{% url 'pricing' %}" class="btn btn-light">Plan and billing</a>
+        </div>
+        {% else %}
+        <p>You do not have a plan yet. Choose one to open the Pro page.</p>
+        <div class="actions">
+            <a href="{% url 'pricing' %}" class="btn btn-primary">See the plans</a>
+        </div>
+        {% endif %}
+    </div>
     {% if current %}
-    <p class="mb-4">Your plan: <strong>{{ current.subscription.name }}</strong></p>
-    <a href="{% url 'pro_only' %}" class="text-blue-700">Open the Pro page</a>
+    {% include 'snippets/pass.html' with plan=current.subscription.name holder=user.username status="Active" %}
     {% else %}
-    <p class="mb-4">You do not have a plan yet.</p>
-    <a href="{% url 'pricing' %}" class="text-blue-700">See the plans</a>
+    {% include 'snippets/pass.html' with plan="No plan" holder=user.username status="Free account" empty=True %}
     {% endif %}
-    {% else %}
-    <h1 class="text-2xl font-bold mb-4">Welcome to SaaS</h1>
-    <p class="mb-4">Create an account, choose a plan and get access to its pages.</p>
-    <a href="{% url 'account_signup' %}" class="text-blue-700">Sign up</a>
-    {% endif %}
-
-    <p class="mt-4 text-sm text-gray-500">This page was opened {{ page_visit_count }} times ({{ percent|floatformat }}% of {{ total_visit_count }} visits).</p>
-</div>
+</section>
+{% else %}
+<section class="hero">
+    <div class="wrap">
+        <div>
+            <h1>Your pass to the Pro page</h1>
+            <p>Sign up, pick a plan and pay through Stripe. Your Pro access turns on by itself a few seconds later.</p>
+            <div class="actions">
+                <a href="{% url 'account_signup' %}" class="btn">Create an account</a>
+                <a href="{% url 'pricing' %}" class="btn btn-light">See the plans</a>
+            </div>
+        </div>
+        {% include 'snippets/pass.html' with plan="Pro Plan" holder="Your name" status="Active" %}
+    </div>
+</section>
+<section class="wrap section">
+    <h2>How it works</h2>
+    <ol class="steps">
+        <li><h3>Create an account</h3><p>Choose a username and a password{% if email_is_set_up %}, then confirm your email{% endif %}.</p></li>
+        <li><h3>Pick monthly or yearly</h3><p>Stripe takes the payment. Your card number never touches this site.</p></li>
+        <li><h3>Open the Pro page</h3><p>Change or cancel your plan later with Manage billing.</p></li>
+    </ol>
+</section>
+{% endif %}
+<p class="wrap muted" style="padding-bottom: 28px; font-size: 15px">This page was opened {{ page_visit_count }} time{{ page_visit_count|pluralize }} ({{ percent|floatformat }}% of {{ total_visit_count }} visits).</p>
 {% endblock content %}

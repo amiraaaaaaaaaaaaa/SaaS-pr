@@ -14,7 +14,12 @@ from .models import Customer
 
 User = get_user_model()
 
+# What production looks like once it can send email.
+with_email = override_settings(EMAIL_IS_SET_UP=True, ACCOUNT_EMAIL_VERIFICATION="optional")
+without_email = override_settings(EMAIL_IS_SET_UP=False, ACCOUNT_EMAIL_VERIFICATION="none")
 
+
+@with_email
 class SignupTests(TestCase):
     """Signup creates the Customer, but must not touch Stripe yet -- the email
     has not been confirmed at that point."""
@@ -42,6 +47,7 @@ class SignupTests(TestCase):
         self.assertEqual(Customer.objects.filter(user=user).count(), 1)
 
 
+@with_email
 class EmailConfirmedTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user("carol", email="carol@example.com")
@@ -101,6 +107,7 @@ class EmailConfirmedTests(TestCase):
         self.assertFalse(other_customer.init_email_confirmed)
 
 
+@with_email
 class CustomerSaveTests(TestCase):
     @patch("helpers.billing.create_customer", return_value="cus_test123")
     def test_unconfirmed_customer_never_reaches_stripe(self, mock_create):
@@ -114,6 +121,7 @@ class CustomerSaveTests(TestCase):
         self.assertEqual(str(Customer.objects.create(user=user)), "erin")
 
 
+@with_email
 @override_settings(STORAGES={
     "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
 })
@@ -144,3 +152,21 @@ class SignupPageTests(TestCase):
         ):
             self.assertEqual(self.sign_up().status_code, 302)
         self.assertTrue(Customer.objects.filter(user__username="frank").exists())
+
+    @without_email
+    @patch("helpers.billing.create_customer", return_value="cus_test123")
+    def test_without_email_nobody_is_told_to_wait_for_one(self, mock_create):
+        self.sign_up()
+        page = self.client.get(reverse("home"))
+        self.assertNotContains(page, "email sent")
+        self.assertEqual(mail.outbox, [])
+        # They can pay without confirming, because they never could confirm.
+        self.assertEqual(Customer.objects.get().stripe_id, "cus_test123")
+        self.assertNotContains(self.client.get(reverse("account_email")), "confirmation link")
+        self.client.logout()
+        self.assertContains(
+            self.client.get(reverse("account_reset_password")), "cannot send email yet"
+        )
+
+    def test_password_reset_form_is_there_when_email_works(self):
+        self.assertContains(self.client.get(reverse("account_reset_password")), 'name="email"')

@@ -1,0 +1,10 @@
+{% load widget_tweaks %}
+<label class="label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+{% if field.errors %}
+    {% render_field field placeholder="" class="input input-error" %}
+{% else %}
+    {% render_field field placeholder="" class="input" %}
+{% endif %}
+{% for error in field.errors %}
+    <span class="field-error">{{ error }}</span>
+{% endfor %}

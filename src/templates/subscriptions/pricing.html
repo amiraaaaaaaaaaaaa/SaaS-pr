@@ -3,34 +3,47 @@
 {% block head_title %}Pricing - {{ block.super }}{% endblock head_title %}
 
 {% block content %}
-<div class="max-w-screen-xl mx-auto p-4">
-    <h1 class="text-2xl font-bold mb-4">Pricing</h1>
-
+<section class="wrap section">
     {% if current %}
-    <p class="mb-4">Your plan: <strong>{{ current.subscription.name }}</strong></p>
+    <h1>You are on the {{ current.subscription.name }}</h1>
+    <p class="muted" style="margin-top: 14px">Use Manage billing to change it, cancel it or see your invoices.</p>
+    {% else %}
+    <h1>Choose how you pay</h1>
+    <p class="muted" style="margin-top: 14px">The plan is the same. Only the payment is different.</p>
     {% endif %}
+
     {% if has_billing %}
-    <form method="POST" action="{% url 'billing_portal' %}" class="mb-4">
+    <form method="POST" action="{% url 'billing_portal' %}" class="actions">
         {% csrf_token %}
-        <button type="submit" class="text-white bg-blue-700 hover:bg-blue-800 font-medium rounded-lg text-sm px-5 py-2.5">Manage billing</button>
+        <button type="submit" class="btn {% if current %}btn-primary{% else %}btn-light{% endif %}">Manage billing</button>
     </form>
     {% endif %}
 
-    {% for price in prices %}
-    <div class="p-4 mb-4 bg-white border border-gray-200 rounded-lg shadow">
-        <h2 class="text-lg font-medium">{{ price.subscription.name }}: {{ price.get_interval_display }}</h2>
-        <p class="mb-4">${{ price.price }} / {{ price.interval }}{% if price.saving %} <strong>(save ${{ price.saving }})</strong>{% endif %}</p>
-        {% if not user.is_authenticated %}
-        <a href="{% url 'account_login' %}?next={% url 'pricing' %}" class="text-blue-700">Log in to subscribe</a>
-        {% elif not current %}
-        <form method="POST" action="{% url 'checkout' price.id %}">
-            {% csrf_token %}
-            <button type="submit" class="text-white bg-blue-700 hover:bg-blue-800 font-medium rounded-lg text-sm px-5 py-2.5">Subscribe</button>
-        </form>
-        {% endif %}
+    <div class="prices">
+        {% for price in prices %}
+        <article class="price {% if price.saving %}best{% endif %}">
+            <div class="price-head">
+                <h2>{{ price.subscription.name }}: {{ price.get_interval_display }}</h2>
+                {% if price.saving %}<span class="saving">Save ${{ price.saving }}</span>{% endif %}
+            </div>
+            <p class="amount">${{ price.price }} <span>/ {{ price.interval }}</span></p>
+            <ul>
+                <li>Access to the Pro page</li>
+                <li>One payment every {{ price.interval }}</li>
+                <li>Change or cancel in Manage billing</li>
+            </ul>
+            {% if not user.is_authenticated %}
+            <a href="{% url 'account_login' %}?next={% url 'pricing' %}" class="btn btn-primary">Sign in to subscribe</a>
+            {% elif not current %}
+            <form method="POST" action="{% url 'checkout' price.id %}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-primary">Subscribe</button>
+            </form>
+            {% endif %}
+        </article>
+        {% empty %}
+        <p>No plans yet.</p>
+        {% endfor %}
     </div>
-    {% empty %}
-    <p>No plans yet.</p>
-    {% endfor %}
-</div>
+</section>
 {% endblock content %}

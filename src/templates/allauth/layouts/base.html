@@ -1,0 +1,18 @@
+{# Login, sign up, email and password pages use our header and style. #}
+{% extends "base.html" %}
+
+{% block body_class %}sheet{% endblock body_class %}
+
+{% block page %}
+<div class="center">
+    {% block content %}
+    {% endblock content %}
+    {% if user.is_authenticated %}
+    <nav class="account-links" aria-label="Account">
+        <a href="{% url 'account_email' %}">Email</a>
+        <a href="{% url 'account_change_password' %}">Password</a>
+        <a href="{% url 'pricing' %}">Plan</a>
+    </nav>
+    {% endif %}
+</div>
+{% endblock page %}

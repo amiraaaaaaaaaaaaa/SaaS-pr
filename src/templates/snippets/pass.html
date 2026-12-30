@@ -1,0 +1,11 @@
+{# A membership card. Pass: plan, holder, status, empty. #}
+<div class="pass {% if empty %}empty{% endif %}">
+    <div class="pass-row">
+        <span class="pass-plan">{{ plan }}</span>
+        <svg class="pass-chip" viewBox="0 0 52 40" aria-hidden="true"><rect x="1" y="1" width="50" height="38" rx="7" fill="#ffe2a8" stroke="#10121c" stroke-width="2"/><path d="M1 14h16v12H1M51 14H35v12h16M17 1v38M35 1v38" fill="none" stroke="#10121c" stroke-width="2"/></svg>
+    </div>
+    <div class="pass-row end">
+        <span><small>{{ status }}</small><strong>{{ holder }}</strong></span>
+        <span class="pass-bars" aria-hidden="true"></span>
+    </div>
+</div>

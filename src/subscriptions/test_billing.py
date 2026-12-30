@@ -11,7 +11,8 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
-from django.test import TestCase, override_settings
+from django.template.loader import render_to_string
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
 import helpers.billing
@@ -160,7 +161,7 @@ class PageTests(BillingTestCase):
         response = self.client.get(reverse("pricing"))
         self.assertContains(response, "Pro Plan: Monthly")
         self.assertContains(response, "Pro Plan: Yearly")
-        self.assertContains(response, "(save $199)", count=1)
+        self.assertContains(response, "Save $199", count=1)
 
     def test_pricing_page_is_public(self):
         response = self.client.get(reverse("pricing"))
@@ -198,6 +199,15 @@ class PageTests(BillingTestCase):
         self.assertEqual(self.checkout().status_code, 404)
         self.assertNotContains(self.client.get(reverse("pricing")), "19.99")
 
+    @patch("helpers.billing.create_customer", return_value="cus_new")
+    def test_admin_user_without_a_customer_can_pay(self, mock_create_customer):
+        self.customer.delete()
+        with override_settings(EMAIL_IS_SET_UP=False):
+            response = self.checkout(return_value="https://stripe.test/pay")
+        self.assertEqual(response.url, "https://stripe.test/pay")
+        self.assertEqual(self.create.call_args.kwargs["customer_id"], "cus_new")
+
+    @override_settings(EMAIL_IS_SET_UP=True)
     @patch("helpers.billing.create_checkout_session")
     def test_unconfirmed_email_cannot_pay(self, mock_create):
         Customer.objects.filter(pk=self.customer.pk).update(stripe_id=None, init_email_confirmed=False)
@@ -230,7 +240,7 @@ class PageTests(BillingTestCase):
         self.assertEqual(self.client.get(reverse("pro_only")).status_code, 200)
 
     def test_home_page_shows_the_plan(self):
-        self.assertContains(self.client.get(reverse("home")), "Welcome")
+        self.assertContains(self.client.get(reverse("home")), "Create an account")
         self.client.force_login(self.user)
         self.assertContains(self.client.get(reverse("home")), "do not have a plan")
         UserSubs.objects.create(user=self.user, subscription=self.plan)
@@ -241,6 +251,30 @@ class PageTests(BillingTestCase):
             for code in ("", "abc123"):
                 self.client.post("/protected/", {"code": code})
                 self.assertNotIn("protected_page_allowed", self.client.session)
+
+
+class ErrorPageTests(BillingTestCase):
+    def test_not_found_page_has_our_header(self):
+        response = self.client.get("/no-such-page/")
+        self.assertContains(response, "We cannot find this page", status_code=404)
+
+    def test_old_form_after_login_in_another_tab(self):
+        client = Client(enforce_csrf_checks=True)
+        response = client.post(
+            reverse("account_logout"), HTTP_REFERER="http://testserver/accounts/logout/"
+        )
+        self.assertContains(response, "This page is out of date", status_code=403)
+        self.assertContains(
+            response, 'href="http://testserver/accounts/logout/"', status_code=403
+        )
+
+    def test_old_form_never_links_to_another_site(self):
+        client = Client(enforce_csrf_checks=True)
+        response = client.post(reverse("account_logout"), HTTP_REFERER="https://evil.test/")
+        self.assertNotContains(response, "evil.test", status_code=403)
+
+    def test_server_error_page_renders(self):
+        self.assertIn("Something went wrong", render_to_string("500.html"))
 
 
 class StripeOutageAdminTests(BillingTestCase):

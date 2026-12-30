@@ -1,0 +1,45 @@
+{% extends "allauth/layouts/base.html" %}
+
+{% block head_title %}Email - SaaS{% endblock head_title %}
+
+{% block content %}
+<div class="card">
+    <h1>Your email</h1>
+    {% if emailaddresses %}
+    {% url 'account_email' as action_url %}
+    <form method="post" action="{{ action_url }}">
+        {% csrf_token %}
+        {% for radio in emailaddress_radios %}
+        {% with address=radio.emailaddress %}
+        <label class="label border email-row" for="{{ radio.id }}">
+            <span>{{ address.email }}
+                {% if address.verified %}<span class="badge">confirmed</span>
+                {% elif email_is_set_up %}<span class="badge">not confirmed</span>{% endif %}
+                {% if address.primary and emailaddresses|length > 1 %}<span class="badge">main</span>{% endif %}
+            </span>
+            <input type="radio" name="email" value="{{ address.email }}" id="{{ radio.id }}" class="radio" {% if radio.checked %}checked{% endif %}>
+        </label>
+        {% endwith %}
+        {% endfor %}
+        {% if email_is_set_up %}
+        <button name="action_send" type="submit" class="btn btn-primary">Send the confirmation link</button>
+        {% endif %}
+        {% if emailaddresses|length > 1 %}
+        <button name="action_primary" type="submit" class="btn btn-secondary">Make it the main one</button>
+        <button name="action_remove" type="submit" class="btn btn-warning">Remove</button>
+        {% endif %}
+    </form>
+    {% else %}
+    <p>There is no email address on this account yet.</p>
+    {% endif %}
+    {% if can_add_email %}
+    <div class="divider"></div>
+    <h2>Add another address</h2>
+    <form method="post" action="{% url 'account_email' %}">
+        {% csrf_token %}
+        {% for field in form.visible_fields %}{% include "components/form_field.html" with field=field %}{% endfor %}
+        <button type="submit" name="action_add" class="btn btn-secondary">Add</button>
+    </form>
+    {% endif %}
+</div>
+{% endblock content %}

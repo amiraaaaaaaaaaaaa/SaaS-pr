@@ -1,6 +1,7 @@
 import logging
 
 import stripe
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
@@ -63,12 +64,21 @@ def checkout_view(request, price_id):
         SubscriptionPrice,
         id=price_id, active=True, subscription__active=True, stripe_id__isnull=False,
     )
-    customer = Customer.objects.filter(user=request.user).first()
-    if customer is not None and not customer.stripe_id:
+    # Users made with createsuperuser never went through signup: add them here.
+    customer, _ = Customer.objects.get_or_create(
+        user=request.user, defaults={"init_email": request.user.email},
+    )
+    if not customer.stripe_id:
         customer.save()  # tries Stripe again if it was down when they signed up
-    if customer is None or not customer.stripe_id:
-        messages.error(request, "Please confirm your email address before you subscribe.")
-        return redirect("account_email")
+    if not customer.stripe_id:
+        if not customer.init_email:
+            messages.error(request, "Your account has no email address for billing.")
+            return redirect("pricing")
+        if settings.EMAIL_IS_SET_UP and not customer.init_email_confirmed:
+            messages.error(request, "Please confirm your email address before you subscribe.")
+            return redirect("account_email")
+        messages.error(request, "We could not reach the payment service. Please try again.")
+        return redirect("pricing")
 
     try:
         # Someone who already pays should change their plan, not buy a second one.
