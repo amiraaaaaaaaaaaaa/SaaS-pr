@@ -2,6 +2,7 @@ import hashlib
 import hmac
 import json
 import time
+from decimal import Decimal
 from io import StringIO
 from unittest.mock import patch
 
@@ -149,6 +150,18 @@ class ActivePriceTests(TestCase):
 
 
 class PageTests(BillingTestCase):
+    def test_pricing_cards_say_how_often_you_pay_and_what_you_save(self):
+        SubscriptionPrice.objects.all().delete()
+        for interval, amount in (("month", "99.99"), ("year", "1000.00")):
+            SubscriptionPrice.objects.create(
+                subscription=self.plan, stripe_id=f"price_{interval}",
+                interval=interval, price=Decimal(amount),
+            )
+        response = self.client.get(reverse("pricing"))
+        self.assertContains(response, "Pro Plan: Monthly")
+        self.assertContains(response, "Pro Plan: Yearly")
+        self.assertContains(response, "(save $199)", count=1)
+
     def test_pricing_page_is_public(self):
         response = self.client.get(reverse("pricing"))
         self.assertContains(response, "Pro Plan")

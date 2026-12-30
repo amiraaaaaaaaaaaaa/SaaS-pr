@@ -25,14 +25,24 @@ SUBSCRIPTION_EVENTS = {
 }
 
 
+def add_yearly_savings(prices):
+    """Set price.saving: whole dollars saved by paying yearly, or 0."""
+    monthly = {p.subscription_id: p.price for p in prices if p.interval == "month"}
+    for price in prices:
+        price.saving = 0
+        if price.interval == "year" and price.subscription_id in monthly:
+            price.saving = max(0, int(monthly[price.subscription_id] * 12 - price.price))
+
+
 def pricing_view(request):
-    prices = (
+    prices = list(
         SubscriptionPrice.objects.filter(
             active=True, subscription__active=True, stripe_id__isnull=False
         )
         .select_related("subscription")
         .order_by("price")
     )
+    add_yearly_savings(prices)
     current = None
     if request.user.is_authenticated:
         current = UserSubs.objects.filter(
