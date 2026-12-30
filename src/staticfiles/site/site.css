@@ -235,3 +235,6 @@ p { margin: 0; }
   .links li { grid-template-columns: 1fr auto; gap: 10px 16px; }
   .link-text { grid-column: 1 / -1; }
 }
+
+/* A form that was just sent */
+form[data-sent] button[type="submit"] { opacity: .6; cursor: progress; }

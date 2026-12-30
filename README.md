@@ -53,6 +53,10 @@ Cancelling works the same way: Stripe calls the webhook and the access goes away
   has a subscription, and closes payment pages left open in other tabs.
 - **A price cannot be edited.** Stripe does not allow it, so the site would show
   one amount and charge another. Turn the old price off and add a new one.
+- **Limits are per visitor.** Sign-in and password pages allow only a few tries
+  per IP address. Behind Railway's proxy every visitor looks like one address, so
+  the app reads the real one from `X-Real-IP`. Otherwise one person could block
+  everyone.
 - **Stripe being down does not break signup.** The customer is saved without a
   Stripe id, and checkout tries again later.
 

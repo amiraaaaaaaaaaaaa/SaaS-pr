@@ -170,3 +170,38 @@ class SignupPageTests(TestCase):
 
     def test_password_reset_form_is_there_when_email_works(self):
         self.assertContains(self.client.get(reverse("account_reset_password")), 'name="email"')
+
+    def ask_for_reset_link(self):
+        User.objects.create_user("gina", "gina@example.com", "S3cure-pass-99")
+        self.client.post(reverse("account_reset_password"), {"email": "gina@example.com"})
+        return re.search(r"/accounts/password/reset/key/\S+", mail.outbox[0].body)[0]
+
+    def test_reset_link_works_once_and_then_explains_itself(self):
+        link = self.ask_for_reset_link()
+        form_url = self.client.get(link).url
+        done = self.client.post(
+            form_url, {"password1": "N3w-pass-word", "password2": "N3w-pass-word"}, follow=True
+        )
+        self.assertContains(done, "Your password is changed")
+        self.assertTrue(User.objects.get().check_password("N3w-pass-word"))
+        # The used link must not show a form whose button cannot work.
+        used = self.client.get(link)
+        self.assertContains(used, "This link no longer works")
+        self.assertNotContains(used, "password1")
+
+    def ask_as(self, ip):
+        return self.client.post(
+            reverse("account_reset_password"), {"email": f"x{ip}@example.com"},
+            headers={"X-Real-IP": ip},
+        )
+
+    @override_settings(
+        ALLAUTH_TRUSTED_CLIENT_IP_HEADER="X-Real-IP",
+        ACCOUNT_RATE_LIMITS={"reset_password": "2/m/ip"},
+    )
+    def test_one_visitor_cannot_use_up_the_limit_of_another(self):
+        for _ in range(2):
+            self.assertEqual(self.ask_as("203.0.113.1").status_code, 302)
+        blocked = self.ask_as("203.0.113.1")
+        self.assertContains(blocked, "Please wait a minute", status_code=429)
+        self.assertEqual(self.ask_as("203.0.113.2").status_code, 302)

@@ -56,6 +56,12 @@ else:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
 
+# Sign-in and password pages limit tries per IP address. On Railway, Django only
+# sees the address of Railway's proxy, so without this all visitors would share
+# one limit. Railway always overwrites this header, so nobody can fake it.
+if config("RAILWAY_ENVIRONMENT_NAME", cast=str, default=""):
+    ALLAUTH_TRUSTED_CLIENT_IP_HEADER = "X-Real-IP"
+
 
 CSRF_FAILURE_VIEW = "amircfe.views.csrf_failure_view"
 
