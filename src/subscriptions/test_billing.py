@@ -8,6 +8,7 @@ from unittest.mock import patch
 import stripe
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
+from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -139,9 +140,10 @@ class ActivePriceTests(TestCase):
 
             return helpers.billing.get_active_price_id("cus_1")
 
-    def test_only_active_and_trialing_count(self):
+    def test_which_statuses_give_access(self):
         self.assertIsNone(self.ask())
-        self.assertIsNone(self.ask("canceled", "past_due", "unpaid", "incomplete"))
+        self.assertIsNone(self.ask("canceled", "unpaid", "incomplete", "paused"))
+        self.assertEqual(self.ask("past_due"), "price_past_due")
         self.assertEqual(self.ask("canceled", "active"), "price_active")
         self.assertEqual(self.ask("trialing"), "price_trialing")
 
@@ -158,20 +160,30 @@ class PageTests(BillingTestCase):
         self.client.force_login(self.user)
         self.assertEqual(self.client.get(url).status_code, 405)
 
-    @patch("helpers.billing.create_checkout_session", return_value="https://stripe.test/pay")
-    def test_checkout_sends_the_user_to_stripe(self, mock_create):
+    def checkout(self, already_subscribed=False, **create):
         self.client.force_login(self.user)
-        response = self.client.post(reverse("checkout", args=[self.price.id]))
-        self.assertEqual(response.url, "https://stripe.test/pay")
-        self.assertEqual(mock_create.call_args.kwargs["price_id"], "price_1")
-        self.assertEqual(mock_create.call_args.kwargs["customer_id"], "cus_1")
+        with (
+            patch("helpers.billing.has_open_subscription", return_value=already_subscribed),
+            patch("helpers.billing.expire_open_checkouts") as self.expire,
+            patch("helpers.billing.create_checkout_session", **create) as self.create,
+        ):
+            return self.client.post(reverse("checkout", args=[self.price.id]), follow=False)
 
-    @patch("helpers.billing.create_checkout_session")
-    def test_cannot_buy_a_second_plan(self, mock_create):
-        UserSubs.objects.create(user=self.user, subscription=self.plan)
-        self.client.force_login(self.user)
-        self.client.post(reverse("checkout", args=[self.price.id]))
-        mock_create.assert_not_called()
+    def test_checkout_sends_the_user_to_stripe(self):
+        response = self.checkout(return_value="https://stripe.test/pay")
+        self.assertEqual(response.url, "https://stripe.test/pay")
+        self.assertEqual(self.create.call_args.kwargs["price_id"], "price_1")
+        self.assertEqual(self.create.call_args.kwargs["customer_id"], "cus_1")
+        self.expire.assert_called_once_with("cus_1")
+
+    def test_cannot_buy_a_second_plan(self):
+        self.assertEqual(self.checkout(already_subscribed=True).url, reverse("pricing"))
+        self.create.assert_not_called()
+
+    def test_a_price_that_is_turned_off_cannot_be_bought(self):
+        SubscriptionPrice.objects.update(active=False)
+        self.assertEqual(self.checkout().status_code, 404)
+        self.assertNotContains(self.client.get(reverse("pricing")), "19.99")
 
     @patch("helpers.billing.create_checkout_session")
     def test_unconfirmed_email_cannot_pay(self, mock_create):
@@ -181,12 +193,12 @@ class PageTests(BillingTestCase):
         self.assertEqual(response.url, reverse("account_email"))
         mock_create.assert_not_called()
 
-    @patch("helpers.billing.create_checkout_session", side_effect=stripe.APIConnectionError("down"))
-    def test_stripe_outage_shows_a_message(self, mock_create):
-        self.client.force_login(self.user)
+    def test_stripe_outage_shows_a_message(self):
         with self.assertLogs("subscriptions.views", level="ERROR"):
-            response = self.client.post(reverse("checkout", args=[self.price.id]), follow=True)
-        self.assertContains(response, "could not reach the payment service")
+            self.checkout(side_effect=stripe.APIConnectionError("down"))
+        self.assertContains(
+            self.client.get(reverse("pricing")), "could not reach the payment service"
+        )
 
     def test_success_page_does_not_give_access(self):
         self.client.force_login(self.user)
@@ -203,3 +215,57 @@ class PageTests(BillingTestCase):
         self.assertEqual(self.client.get(reverse("pro_only")).url, reverse("pricing"))
         UserSubs.objects.create(user=self.user, subscription=self.plan)
         self.assertEqual(self.client.get(reverse("pro_only")).status_code, 200)
+
+    def test_home_page_shows_the_plan(self):
+        self.assertContains(self.client.get(reverse("home")), "Welcome")
+        self.client.force_login(self.user)
+        self.assertContains(self.client.get(reverse("home")), "do not have a plan")
+        UserSubs.objects.create(user=self.user, subscription=self.plan)
+        self.assertContains(self.client.get(reverse("home")), "Pro Plan")
+
+    def test_protected_page_is_closed_when_no_code_is_set(self):
+        with patch("amircfe.views.VALID_CODE", ""):
+            for code in ("", "abc123"):
+                self.client.post("/protected/", {"code": code})
+                self.assertNotIn("protected_page_allowed", self.client.session)
+
+
+class StripeOutageAdminTests(BillingTestCase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(User.objects.create_superuser("root", password="pw"))
+        self.group = Group.objects.create(name="basic-group")
+
+    def save_plan(self):
+        return self.client.post(reverse("admin:subscriptions_subscription_add"), {
+            "name": "Basic", "active": "on", "groups": [self.group.pk],
+            "permissions": [Permission.objects.get(codename="basic").pk],
+            "subscriptionprice_set-TOTAL_FORMS": 1, "subscriptionprice_set-INITIAL_FORMS": 0,
+            "subscriptionprice_set-0-interval": "month", "subscriptionprice_set-0-price": "5.00",
+            "subscriptionprice_set-0-active": "on",
+        }, follow=True)
+
+    @patch("helpers.billing.create_price", return_value="price_2")
+    @patch("helpers.billing.create_product", return_value="prod_2")
+    def test_saving_a_plan_creates_it_in_stripe_and_sets_up_the_group(self, product, price):
+        self.save_plan()
+        plan = Subscription.objects.get(name="Basic")
+        self.assertEqual(plan.stripe_id, "prod_2")
+        self.assertEqual(product.call_args.kwargs["metadata"], {"subscription_plan_id": plan.id})
+        self.assertEqual(price.call_args.kwargs["unit_amount"], 500)
+        self.assertEqual(plan.subscriptionprice_set.get().stripe_id, "price_2")
+        self.assertEqual(self.group.permissions.get().codename, "basic")
+
+    @patch("helpers.billing.create_product", side_effect=stripe.APIConnectionError("down"))
+    def test_stripe_outage_keeps_the_plan_and_warns(self, product):
+        with self.assertLogs("subscriptions.models", level="ERROR"):
+            response = self.save_plan()
+        self.assertContains(response, "Save again to retry")
+        self.assertIsNone(Subscription.objects.get(name="Basic").stripe_id)
+
+    def test_amount_of_a_stripe_price_cannot_change(self):
+        self.price.refresh_from_db()
+        self.price.full_clean()
+        self.price.price = "29.99"
+        with self.assertRaises(ValidationError):
+            self.price.full_clean()

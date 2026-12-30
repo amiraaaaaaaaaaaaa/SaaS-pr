@@ -27,7 +27,9 @@ SUBSCRIPTION_EVENTS = {
 
 def pricing_view(request):
     prices = (
-        SubscriptionPrice.objects.filter(subscription__active=True, stripe_id__isnull=False)
+        SubscriptionPrice.objects.filter(
+            active=True, subscription__active=True, stripe_id__isnull=False
+        )
         .select_related("subscription")
         .order_by("price")
     )
@@ -36,22 +38,21 @@ def pricing_view(request):
         current = UserSubs.objects.filter(
             user=request.user, active=True, subscription__isnull=False
         ).select_related("subscription").first()
-    return render(request, "subscriptions/pricing.html", {"prices": prices, "current": current})
+    has_billing = request.user.is_authenticated and Customer.objects.filter(
+        user=request.user, stripe_id__isnull=False
+    ).exists()
+    return render(request, "subscriptions/pricing.html", {
+        "prices": prices, "current": current, "has_billing": has_billing,
+    })
 
 
 @login_required
 @require_POST
 def checkout_view(request, price_id):
     price = get_object_or_404(
-        SubscriptionPrice, id=price_id, subscription__active=True, stripe_id__isnull=False
+        SubscriptionPrice,
+        id=price_id, active=True, subscription__active=True, stripe_id__isnull=False,
     )
-    # Someone who already pays should change their plan, not buy a second one.
-    if UserSubs.objects.filter(
-        user=request.user, active=True, subscription__isnull=False
-    ).exists():
-        messages.error(request, "You already have a plan. Use Manage billing to change it.")
-        return redirect("pricing")
-
     customer = Customer.objects.filter(user=request.user).first()
     if customer is not None and not customer.stripe_id:
         customer.save()  # tries Stripe again if it was down when they signed up
@@ -60,6 +61,12 @@ def checkout_view(request, price_id):
         return redirect("account_email")
 
     try:
+        # Someone who already pays should change their plan, not buy a second one.
+        # Ask Stripe, because our copy can be a few seconds behind.
+        if helpers.billing.has_open_subscription(customer.stripe_id):
+            messages.error(request, "You already have a plan. Use Manage billing to change it.")
+            return redirect("pricing")
+        helpers.billing.expire_open_checkouts(customer.stripe_id)
         url = helpers.billing.create_checkout_session(
             customer_id=customer.stripe_id,
             price_id=price.stripe_id,

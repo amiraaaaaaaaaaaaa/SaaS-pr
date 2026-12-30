@@ -5,14 +5,22 @@
 
 
 {% block content %}
-<h1 class="text-lg font-medium">{{ page_title }}</h1>
-<p>Hello again!</p>
+<div class="max-w-screen-xl mx-auto p-4">
+    {% if user.is_authenticated %}
+    <h1 class="text-2xl font-bold mb-4">Hello, {{ user.username }}</h1>
+    {% if current %}
+    <p class="mb-4">Your plan: <strong>{{ current.subscription.name }}</strong></p>
+    <a href="{% url 'pro_only' %}" class="text-blue-700">Open the Pro page</a>
+    {% else %}
+    <p class="mb-4">You do not have a plan yet.</p>
+    <a href="{% url 'pricing' %}" class="text-blue-700">See the plans</a>
+    {% endif %}
+    {% else %}
+    <h1 class="text-2xl font-bold mb-4">Welcome to SaaS</h1>
+    <p class="mb-4">Create an account, choose a plan and get access to its pages.</p>
+    <a href="{% url 'account_signup' %}" class="text-blue-700">Sign up</a>
+    {% endif %}
 
-{% include 'snippets/welcome-user-msg.html' %}
-
-<p>Page visits: {{ page_visit_count }}</p>
-<p>percent: {{ percent }}</p>
-<p>Total visits: {{ total_visit_count }}</p>
-
-
+    <p class="mt-4 text-sm text-gray-500">This page was opened {{ page_visit_count }} times ({{ percent|floatformat }}% of {{ total_visit_count }} visits).</p>
+</div>
 {% endblock content %}

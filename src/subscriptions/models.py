@@ -1,9 +1,17 @@
+import logging
+from decimal import Decimal
+
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.contrib.auth.models import Group, Permission
 from django.conf import settings
 from django.db.models.signals import post_save
+import stripe
+
 import helpers.billing
 
+
+logger = logging.getLogger(__name__)
 
 User = settings.AUTH_USER_MODEL
 ALLOW_CUSTOM_GROUPS = True
@@ -34,15 +42,26 @@ class Subscription(models.Model):
 
 
     def save(self, *args, **kwargs):
-        if not self.stripe_id:
-            stripe_id = helpers.billing.create_product(
-                name = self.name,
-                metadata={"subscription_plan_id": self.id,
-                          },
-                raw=False,
-            )
-            self.stripe_id = stripe_id
+        # Save first: a new plan has no id to send to Stripe until then.
         super().save(*args,**kwargs)
+        if not self.stripe_id:
+            # If Stripe is down, the plan is kept and the next save tries again.
+            try:
+                self.stripe_id = helpers.billing.create_product(
+                    name = self.name,
+                    metadata={"subscription_plan_id": self.id,
+                              },
+                    raw=False,
+                )
+            except stripe.StripeError:
+                logger.exception("Could not create a Stripe product for plan %s", self.id)
+                return
+            super().save(update_fields=["stripe_id"])
+
+    def push_permissions_to_groups(self):
+        """Users get a plan's permissions through its groups."""
+        for group in self.groups.all():
+            group.permissions.set(self.permissions.all())
 
     def __str__(self):
         return f"{self.name}"
@@ -62,7 +81,9 @@ class SubscriptionPrice(models.Model):
                                  default = IntervalChoices.MONTHLY,
                                  choices = IntervalChoices.choices)
 
-    price = models.DecimalField(max_digits=10, decimal_places=2, default=99.99)
+    price = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal("99.99"))
+    # Turn a price off instead of deleting it: people may still be paying it.
+    active = models.BooleanField(default=True)
 
 
 
@@ -87,10 +108,23 @@ class SubscriptionPrice(models.Model):
             return None
         return self.subscription.stripe_id
 
+    def clean(self):
+        """Stripe does not allow changing the amount of a price. Without this
+        check the site would show one amount and Stripe would charge another."""
+        if not self.stripe_id:
+            return
+        saved = SubscriptionPrice.objects.get(pk=self.pk)
+        if (saved.price, saved.interval) != (self.price, self.interval):
+            raise ValidationError(
+                "This price already exists in Stripe. Turn it off and add a new one."
+            )
+
     def save(self,*args,**kwargs):
+        super().save(*args,**kwargs)
         if (not self.stripe_id and
                 self.product_stripe_id is not None):
-            stripe_id = helpers.billing.create_price(
+            try:
+                self.stripe_id = helpers.billing.create_price(
                     currency=self.stripe_currency,
                     unit_amount=self.stripe_price,
                     interval = self.interval,
@@ -98,10 +132,12 @@ class SubscriptionPrice(models.Model):
                     metadata={
                         "subscription_plan_price_id" : self.id
                     },
-                raw = False
-            )
-            self.stripe_id = stripe_id
-        super().save(*args,**kwargs)
+                    raw = False
+                )
+            except stripe.StripeError:
+                logger.exception("Could not create a Stripe price for %s", self.id)
+                return
+            super().save(update_fields=["stripe_id"])
 
 
 

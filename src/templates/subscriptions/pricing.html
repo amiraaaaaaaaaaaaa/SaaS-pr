@@ -8,6 +8,8 @@
 
     {% if current %}
     <p class="mb-4">Your plan: <strong>{{ current.subscription.name }}</strong></p>
+    {% endif %}
+    {% if has_billing %}
     <form method="POST" action="{% url 'billing_portal' %}" class="mb-4">
         {% csrf_token %}
         <button type="submit" class="text-white bg-blue-700 hover:bg-blue-800 font-medium rounded-lg text-sm px-5 py-2.5">Manage billing</button>

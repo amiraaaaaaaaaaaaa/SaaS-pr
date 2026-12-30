@@ -10,7 +10,7 @@ class Command(BaseCommand):
         qs = Subscription.objects.filter(active=True)
         for obj in qs:
             sub_perms = obj.permissions.all()
+            obj.push_permissions_to_groups()
             for group in obj.groups.all():
-                group.permissions.set(sub_perms)
                 self.stdout.write(f"{obj.name}: {sub_perms.count()} perm(s) -> group '{group.name}'")
         self.stdout.write(self.style.SUCCESS(f"Synced {qs.count()} active subscription(s)."))

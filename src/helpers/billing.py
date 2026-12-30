@@ -77,6 +77,13 @@ def create_price(
     return stripe_id
 
 
+# Past due: a renewal failed and Stripe is still retrying the card, so the user
+# keeps access until Stripe gives up and changes the status.
+ACCESS_STATUSES = ("active", "trialing", "past_due")
+# Subscriptions that are over. With any other status, buying again is a mistake.
+ENDED_STATUSES = ("canceled", "incomplete_expired")
+
+
 def create_checkout_session(customer_id, price_id, success_url, cancel_url):
     """Return the URL of a Stripe-hosted payment page for one subscription."""
     session = stripe.checkout.Session.create(
@@ -105,10 +112,22 @@ def get_active_price_id(customer_id):
     """
     subscriptions = stripe.Subscription.list(customer=customer_id, status="all", limit=100)
     for subscription in subscriptions.data:
-        if subscription.status in ("active", "trialing"):
+        if subscription.status in ACCESS_STATUSES:
             # ["items"], not .items: StripeObject may treat .items as a method.
             return subscription["items"].data[0].price.id
     return None
+
+
+def has_open_subscription(customer_id):
+    subscriptions = stripe.Subscription.list(customer=customer_id, status="all", limit=100)
+    return any(s.status not in ENDED_STATUSES for s in subscriptions.data)
+
+
+def expire_open_checkouts(customer_id):
+    """Close payment pages left open in other tabs, so nobody pays twice."""
+    sessions = stripe.checkout.Session.list(customer=customer_id, status="open", limit=100)
+    for session in sessions.data:
+        stripe.checkout.Session.expire(session.id)
 
 
 def read_webhook_event(payload, signature):

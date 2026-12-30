@@ -1,5 +1,5 @@
 from django.conf import settings
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 import helpers
 
 VENDOR_STATICFILES = {
@@ -34,6 +34,5 @@ class Command(BaseCommand):
                 self.style.SUCCESS("Successfully updated all vendor files!")
             )
         else:
-            self.stdout.write(
-                self.style.WARNING("Some files were not updated.")
-            )
+            # Stop a Docker build here instead of deploying a site without CSS.
+            raise CommandError("Some files were not downloaded.")

@@ -3,6 +3,7 @@ from django.contrib import messages
 from django.shortcuts import redirect, render
 from django.contrib.auth.decorators import login_required
 from django.contrib.admin.views.decorators import staff_member_required
+from subscriptions.models import UserSubs
 from visits.models import PageVisit
 from django.conf import settings
 
@@ -20,8 +21,15 @@ def about_view(request, *args, **kwargs):
     page_count = PageVisit.objects.filter(path=request.path).count()
     percent = (page_count * 100) / total_count if total_count else 0
 
+    current = None
+    if request.user.is_authenticated:
+        current = UserSubs.objects.filter(
+            user=request.user, active=True, subscription__isnull=False
+        ).select_related("subscription").first()
+
     my_context = {
-        "page_title": "My page",
+        "page_title": "Home",
+        "current": current,
         "percent": percent,
         "page_visit_count": page_count,
         "total_visit_count": total_count,
@@ -29,13 +37,14 @@ def about_view(request, *args, **kwargs):
     return render(request, "home.html", my_context)
 
 
-VALID_CODE = config("PROTECTED_PAGE_CODE", cast=str, default="abc123")
+VALID_CODE = config("PROTECTED_PAGE_CODE", cast=str, default="")
 
 def pw_protected_view(request, *args, **kwargs):
     is_allowed = request.session.get('protected_page_allowed') or 0
     if request.method == "POST":
         user_pw_sent = request.POST.get("code") or None
-        if user_pw_sent == VALID_CODE:
+        # With no code configured, nobody gets in.
+        if VALID_CODE and user_pw_sent == VALID_CODE:
             is_allowed = 1
             request.session['protected_page_allowed'] = is_allowed
     if  is_allowed:
