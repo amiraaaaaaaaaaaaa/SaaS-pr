@@ -6,8 +6,9 @@
 <section class="wrap section dash">
     <div>
         <h1>Welcome to the Pro page</h1>
-        <p>Your payment worked. Only people with the Pro plan can open this page.</p>
+        <p>Only people with the Pro plan can open this page.</p>
         <div class="actions">
+            <a href="{% url 'links' %}" class="btn btn-primary">Your links</a>
             <a href="{% url 'pricing' %}" class="btn btn-light">Plan and billing</a>
         </div>
     </div>

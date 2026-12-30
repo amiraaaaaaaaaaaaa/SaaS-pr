@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+{% block head_title %}Your links - {{ block.super }}{% endblock head_title %}
+
+{% block content %}
+<section class="wrap section">
+    <div class="dash">
+        <div>
+            <h1>Hello, {{ user.username }}</h1>
+            {% if can_add %}
+            <form method="post" class="add-link">
+                {% csrf_token %}
+                <label for="{{ form.target.id_for_label }}">Paste a long link</label>
+                <div class="add-row">
+                    {{ form.target }}
+                    <button type="submit" class="btn btn-primary">Make it short</button>
+                </div>
+                {% for error in form.target.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+            </form>
+            {% else %}
+            <p>You have used all {{ free_links }} free links. Delete one, or get Pro for unlimited links.</p>
+            <div class="actions"><a href="{% url 'pricing' %}" class="btn btn-primary">See the Pro plan</a></div>
+            {% endif %}
+        </div>
+        {% if is_pro %}
+        {% include "snippets/pass.html" with plan=current.subscription.name|default:"Pro" holder=user.username status="Unlimited links" %}
+        {% else %}
+        {% include "snippets/pass.html" with plan="Free" holder=user.username status=used empty=True %}
+        {% endif %}
+    </div>
+
+    <h2 class="list-title">Your links</h2>
+    {% if links %}
+    <ul class="links">
+        {% for link in links %}
+        <li>
+            <div class="link-text">
+                <a href="{{ link.get_absolute_url }}" class="short">{{ link.label }}</a>
+                <span class="muted target">{{ link.target }}</span>
+                {% if link.blocked %}<span class="field-error">This link was turned off by the site.</span>{% endif %}
+            </div>
+            <span class="clicks"><strong>{{ link.total }}</strong> click{{ link.total|pluralize }}</span>
+            <button type="button" class="btn btn-light" data-copy="{{ link.short }}">Copy</button>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted empty-note">You have no links yet. Your first one will appear here.</p>
+    {% endif %}
+</section>
+{% endblock content %}

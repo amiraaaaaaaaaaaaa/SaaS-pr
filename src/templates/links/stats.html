@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+
+{% block head_title %}Link stats - {{ block.super }}{% endblock head_title %}
+
+{% block content %}
+<section class="wrap section">
+    <a href="{% url 'links' %}" class="link">All links</a>
+    <h1 class="link-title">{{ label }}</h1>
+    <p class="muted target">Goes to <a href="{{ link.target }}" rel="noopener noreferrer nofollow" target="_blank">{{ link.target }}</a></p>
+    <div class="actions">
+        <button type="button" class="btn btn-primary" data-copy="{{ short }}">Copy the short link</button>
+        <details class="delete">
+            <summary class="btn btn-warning">Delete</summary>
+            <form method="post" action="{% url 'link_delete' link.code %}">
+                {% csrf_token %}
+                <p>The link and its stats will be gone. This cannot be undone.</p>
+                <button type="submit" class="btn btn-warning">Yes, delete it</button>
+            </form>
+        </details>
+    </div>
+
+    <p class="big-number"><strong>{{ total }}</strong> click{{ total|pluralize }} in total</p>
+
+    {% if is_pro %}
+    <div class="stats">
+        <figure class="chart">
+            <figcaption>
+                <h2>Clicks per day</h2>
+                <span class="muted">{{ recent }} in the last 30 days, UTC time</span>
+            </figcaption>
+            {% if recent %}
+            <div class="plot">
+                <span class="top-label">{{ highest }}</span>
+                <div class="columns">
+                    {% for day in days %}
+                    <div class="column" tabindex="0" aria-label="{{ day.day|date:'j F' }}: {{ day.total }} click{{ day.total|pluralize }}">
+                        <span class="fill" style="height: {{ day.height }}%"></span>
+                        <span class="tip" aria-hidden="true">{{ day.day|date:"j M" }}: <strong>{{ day.total }}</strong></span>
+                    </div>
+                    {% endfor %}
+                </div>
+                <div class="x-labels muted"><span>{{ days.0.day|date:"j M" }}</span><span>Today</span></div>
+            </div>
+            <details class="as-table">
+                <summary class="link">Show as a table</summary>
+                <table>
+                    <thead><tr><th>Day</th><th>Clicks</th></tr></thead>
+                    <tbody>{% for day in days %}{% if day.total %}<tr><td>{{ day.day|date:"j F" }}</td><td>{{ day.total }}</td></tr>{% endif %}{% endfor %}</tbody>
+                </table>
+            </details>
+            {% else %}
+            <p class="muted empty-note">No clicks in the last 30 days. Share the link and come back.</p>
+            {% endif %}
+        </figure>
+
+        <div>
+            <h2>Where people came from</h2>
+            {% if sources %}
+            <ul class="sources">
+                {% for item in sources %}
+                <li><span>{{ item.source|default:"Direct or unknown" }}</span><strong>{{ item.total }}</strong></li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="muted empty-note">Nothing yet.</p>
+            {% endif %}
+        </div>
+
+        <div>
+            <h2>QR code</h2>
+            <img src="{% url 'link_qr' link.code %}" alt="QR code for {{ short }}" class="qr" width="200" height="200">
+            <a href="{% url 'link_qr' link.code %}?download" class="btn btn-light">Download</a>
+        </div>
+    </div>
+    {% else %}
+    <div class="upsell">
+        <div>
+            <h2>See more with Pro</h2>
+            <p>A chart of clicks per day, the sites people came from, and a QR code for every link.</p>
+        </div>
+        <a href="{% url 'pricing' %}" class="btn btn-light">See the Pro plan</a>
+    </div>
+    {% endif %}
+</section>
+{% endblock content %}

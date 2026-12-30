@@ -157,7 +157,7 @@ class SignupPageTests(TestCase):
     @patch("helpers.billing.create_customer", return_value="cus_test123")
     def test_without_email_nobody_is_told_to_wait_for_one(self, mock_create):
         self.sign_up()
-        page = self.client.get(reverse("home"))
+        page = self.client.get(reverse("links"))
         self.assertNotContains(page, "email sent")
         self.assertEqual(mail.outbox, [])
         # They can pay without confirming, because they never could confirm.

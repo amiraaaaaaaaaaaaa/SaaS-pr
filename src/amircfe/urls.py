@@ -40,5 +40,6 @@ urlpatterns = [
     path('profiles/', include('profiles.urls')),#for accounts login and signing up
     path('home_page/', home_view),
     path('', include('subscriptions.urls')),
+    path('', include('links.urls')),
     path('protected/pro/', pro_only_view, name='pro_only'),
 ]

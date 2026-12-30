@@ -77,6 +77,7 @@ INSTALLED_APPS = [
     'profiles',
     'subscriptions',
     'customers',
+    'links',
 
     #third-party-apps
     'slippers',
@@ -204,11 +205,11 @@ AUTH_PASSWORD_VALIDATORS = [
 #django allauth config
 
 LOGIN_URL = "/accounts/login/"
-LOGIN_REDIRECT_URL = "/"
+LOGIN_REDIRECT_URL = "/links/"
 # After confirming the email, go on to choosing a plan.
 ACCOUNT_EMAIL_CONFIRMATION_AUTHENTICATED_REDIRECT_URL = "/pricing/"
 ACCOUNT_ADAPTER = "customers.adapter.AccountAdapter"
-ACCOUNT_EMAIL_SUBJECT_PREFIX = "[CFE]"
+ACCOUNT_EMAIL_SUBJECT_PREFIX = "[Linkpass] "
 # Nobody can confirm an email that was never sent, so do not ask for it then.
 ACCOUNT_EMAIL_VERIFICATION = "optional" if EMAIL_IS_SET_UP else "none"
 ACCOUNT_LOGIN_METHODS = {'email', 'username'}

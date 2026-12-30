@@ -5,7 +5,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.admin.views.decorators import staff_member_required
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
-from subscriptions.models import UserSubs
+from links.services import FREE_LINKS
 from visits.models import PageVisit
 from django.conf import settings
 
@@ -13,6 +13,8 @@ LOGIN_URL = settings.LOGIN_URL
 
 
 def home_view(request, *args, **kwargs):
+    if request.user.is_authenticated:
+        return redirect("links")
     return about_view(request, *args, **kwargs)
 
 
@@ -23,15 +25,8 @@ def about_view(request, *args, **kwargs):
     page_count = PageVisit.objects.filter(path=request.path).count()
     percent = (page_count * 100) / total_count if total_count else 0
 
-    current = None
-    if request.user.is_authenticated:
-        current = UserSubs.objects.filter(
-            user=request.user, active=True, subscription__isnull=False
-        ).select_related("subscription").first()
-
     my_context = {
-        "page_title": "Home",
-        "current": current,
+        "free_links": FREE_LINKS,
         "percent": percent,
         "page_visit_count": page_count,
         "total_visit_count": total_count,

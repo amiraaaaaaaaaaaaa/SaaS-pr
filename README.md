@@ -1,7 +1,11 @@
-# SaaS
+# Linkpass
 
-A Django app where users sign up, pay for a plan with Stripe, and get access to
-the pages that their plan includes.
+Paste a long link, get a short one, and see how many people click it. The free
+plan has 5 links. Pro, paid through Stripe, has unlimited links, a chart of clicks
+per day, the sites people came from, and QR codes.
+
+**Live:** https://saas-pr-production.up.railway.app (payments are in Stripe test
+mode, and the first visit can be slow because the server sleeps)
 
 **Stack:** Python, Django 5.2, PostgreSQL, Stripe, django-allauth, Docker, Railway
 
@@ -14,13 +18,30 @@ the pages that their plan includes.
 3. Stripe calls `/webhooks/stripe/`. The app checks the signature, then asks
    Stripe which plan the customer has now.
 4. The app saves the plan and puts the user in the plan's groups. Groups hold
-   permissions, and pages check them, for example `subscriptions.pro` on
-   `/protected/pro/`.
+   permissions, and the code checks them: `subscriptions.pro` removes the link
+   limit and opens the chart and the QR codes.
 
 Cancelling works the same way: Stripe calls the webhook and the access goes away.
 
+## How a short link works
+
+1. `/l/<code>/` finds the link by its code. The code has a unique index, so this
+   stays fast with many links.
+2. The app saves one row in `Click` with the time and the site the person came
+   from. It does not save IP addresses.
+3. It answers with a 302 redirect to the long link.
+
 ## Design decisions
 
+- **302, not 301.** Browsers remember a 301 and skip this server the next time,
+  so later clicks would not be counted.
+- **The free limit is checked under a lock.** Without it, two requests at the same
+  moment could both see 4 links and both add one.
+- **Random codes from `secrets`.** With 1, 2, 3 anyone could open other people's
+  links one by one.
+- **Someone else's link gives 404, not 403.** A 403 would confirm that it exists.
+- **Bots are redirected but not counted.** Chat apps open every link to make a
+  preview.
 - **The webhook gives access, not the success page.** Anyone can open the
   success page URL without paying.
 - **The webhook asks Stripe for the current state.** Stripe can send an event
@@ -44,7 +65,7 @@ pip install -r requirements.txt
 cp .env.example src/.env          # then fill in your Stripe test key
 
 cd src
-python manage.py vendor_pull      # downloads the CSS and JS
+python manage.py vendor_pull      # downloads the CSS
 python manage.py migrate
 python manage.py createsuperuser
 python manage.py runserver
@@ -59,6 +80,10 @@ To try a payment:
    `stripe listen --forward-to localhost:8000/webhooks/stripe/`, put the
    `whsec_...` value in `src/.env`, and restart the server.
 3. Sign up as a new user and subscribe with the test card `4242 4242 4242 4242`.
+
+Stripe prices cannot be edited. To change them, run
+`python manage.py set_prices "Pro Plan" --month 10 --year 100`. It creates the new
+prices, then turns the old ones off.
 
 In production, add a webhook endpoint for `/webhooks/stripe/` in the Stripe
 dashboard with the events `checkout.session.completed` and
@@ -83,4 +108,8 @@ image.
 - Without an email service, nobody proves that they own their address. Set
   `BREVO_API_KEY` before you take real money.
 - Prices are in US dollars only.
+- Every click is one row, and totals are counted when a page opens. With millions
+  of clicks, daily totals should be saved in their own table.
+- The bot list catches honest bots only.
+- Links are not checked for scams. The admin can block one.
 - Webhooks are handled inside the request. With many users, a queue would be better.

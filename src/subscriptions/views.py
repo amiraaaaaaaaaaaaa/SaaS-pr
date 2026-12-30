@@ -12,6 +12,7 @@ from django.views.decorators.http import require_POST
 
 import helpers.billing
 from customers.models import Customer
+from links.services import FREE_LINKS
 
 from .models import SubscriptionPrice, UserSubs
 from .services import sync_customer_subscription
@@ -54,6 +55,7 @@ def pricing_view(request):
     ).exists()
     return render(request, "subscriptions/pricing.html", {
         "prices": prices, "current": current, "has_billing": has_billing,
+        "free_links": FREE_LINKS,
     })
 
 

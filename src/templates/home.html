@@ -1,53 +1,28 @@
 {% extends 'base.html' %}
 
-{% block head_title %}{{ page_title }} - {{ block.super }}{% endblock head_title %}
+{% block head_title %}{{ block.super }}: short links with click stats{% endblock head_title %}
 
 {% block content %}
-{% if user.is_authenticated %}
-<section class="wrap section dash">
-    <div>
-        <h1>Hello, {{ user.username }}</h1>
-        {% if current %}
-        <p>Your {{ current.subscription.name }} is active.</p>
-        <div class="actions">
-            <a href="{% url 'pro_only' %}" class="btn btn-primary">Open the Pro page</a>
-            <a href="{% url 'pricing' %}" class="btn btn-light">Plan and billing</a>
-        </div>
-        {% else %}
-        <p>You do not have a plan yet. Choose one to open the Pro page.</p>
-        <div class="actions">
-            <a href="{% url 'pricing' %}" class="btn btn-primary">See the plans</a>
-        </div>
-        {% endif %}
-    </div>
-    {% if current %}
-    {% include 'snippets/pass.html' with plan=current.subscription.name holder=user.username status="Active" %}
-    {% else %}
-    {% include 'snippets/pass.html' with plan="No plan" holder=user.username status="Free account" empty=True %}
-    {% endif %}
-</section>
-{% else %}
 <section class="hero">
     <div class="wrap">
         <div>
-            <h1>Your pass to the Pro page</h1>
-            <p>Sign up, pick a plan and pay through Stripe. Your Pro access turns on by itself a few seconds later.</p>
+            <h1>Make long links short, and count every click</h1>
+            <p>Paste a link, share the short one, and see how many people open it. The first {{ free_links }} links are free.</p>
             <div class="actions">
                 <a href="{% url 'account_signup' %}" class="btn">Create an account</a>
                 <a href="{% url 'pricing' %}" class="btn btn-light">See the plans</a>
             </div>
         </div>
-        {% include 'snippets/pass.html' with plan="Pro Plan" holder="Your name" status="Active" %}
+        {% include 'snippets/pass.html' with plan="Pro" holder="Your name" status="Unlimited links" %}
     </div>
 </section>
 <section class="wrap section">
     <h2>How it works</h2>
     <ol class="steps">
         <li><h3>Create an account</h3><p>Choose a username and a password{% if email_is_set_up %}, then confirm your email{% endif %}.</p></li>
-        <li><h3>Pick monthly or yearly</h3><p>Stripe takes the payment. Your card number never touches this site.</p></li>
-        <li><h3>Open the Pro page</h3><p>Change or cancel your plan later with Manage billing.</p></li>
+        <li><h3>Paste a long link</h3><p>You get a short one to put in a message, a post or on paper.</p></li>
+        <li><h3>Watch the clicks</h3><p>The total is free. Pro adds a daily chart, sources and QR codes.</p></li>
     </ol>
 </section>
-{% endif %}
 <p class="wrap muted" style="padding-bottom: 28px; font-size: 15px">This page was opened {{ page_visit_count }} time{{ page_visit_count|pluralize }} ({{ percent|floatformat }}% of {{ total_visit_count }} visits).</p>
 {% endblock content %}

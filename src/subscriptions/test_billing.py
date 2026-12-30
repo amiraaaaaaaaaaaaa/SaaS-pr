@@ -10,7 +10,7 @@ import stripe
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.core.exceptions import ValidationError
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 from django.template.loader import render_to_string
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
@@ -242,9 +242,9 @@ class PageTests(BillingTestCase):
     def test_home_page_shows_the_plan(self):
         self.assertContains(self.client.get(reverse("home")), "Create an account")
         self.client.force_login(self.user)
-        self.assertContains(self.client.get(reverse("home")), "do not have a plan")
+        self.assertContains(self.client.get(reverse("links")), "0 of 5 links used")
         UserSubs.objects.create(user=self.user, subscription=self.plan)
-        self.assertContains(self.client.get(reverse("home")), "Pro Plan")
+        self.assertContains(self.client.get(reverse("links")), "Pro Plan")
 
     def test_protected_page_is_closed_when_no_code_is_set(self):
         with patch("amircfe.views.VALID_CODE", ""):
@@ -316,3 +316,35 @@ class StripeOutageAdminTests(BillingTestCase):
         self.price.price = "29.99"
         with self.assertRaises(ValidationError):
             self.price.full_clean()
+
+
+class SetPricesTests(BillingTestCase):
+    def run_command(self):
+        out = StringIO()
+        call_command("set_prices", "Pro Plan", "--month", "10", "--year", "100", stdout=out)
+        return out.getvalue()
+
+    def active(self):
+        return sorted(
+            SubscriptionPrice.objects.filter(active=True).values_list("interval", "price")
+        )
+
+    @patch("helpers.billing.create_price", side_effect=["price_m", "price_y"])
+    def test_new_prices_replace_the_old_one(self, mock_create):
+        self.assertIn("Turned off 1", self.run_command())
+        self.assertEqual(self.active(), [("month", Decimal("10")), ("year", Decimal("100"))])
+        # Someone may still be paying the old price, so it must stay in the table.
+        self.assertTrue(SubscriptionPrice.objects.filter(stripe_id="price_1", active=False).exists())
+
+    @patch("helpers.billing.create_price", side_effect=["price_m", "price_y"])
+    def test_running_it_twice_changes_nothing(self, mock_create):
+        self.run_command()
+        self.assertIn("Turned off 0", self.run_command())
+        self.assertEqual(mock_create.call_count, 2)
+        self.assertEqual(SubscriptionPrice.objects.count(), 3)
+
+    @patch("helpers.billing.create_price", side_effect=stripe.APIConnectionError("down"))
+    def test_old_price_stays_when_stripe_is_down(self, mock_create):
+        with self.assertLogs("subscriptions.models", level="ERROR"), self.assertRaises(CommandError):
+            self.run_command()
+        self.assertEqual(self.active(), [("month", Decimal("19.99"))])

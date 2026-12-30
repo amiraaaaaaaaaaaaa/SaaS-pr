@@ -1,14 +1,17 @@
 {% url 'home' as home_url %}
+{% url 'links' as links_url %}
 {% url 'pricing' as pricing_url %}
 {% url 'account_login' as login_url %}
 <header class="top">
     <nav class="wrap" aria-label="Main">
         <a href="{{ home_url }}" class="logo">
             <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="6" width="28" height="20" rx="4" fill="#ff6a45"/><path d="M2 12h28v4H2z" fill="#10121c"/></svg>
-            SaaS
+            Linkpass
         </a>
         <ul>
-            <li><a href="{{ home_url }}" {% if request.path == home_url %}aria-current="page"{% endif %}>{% if request.user.is_authenticated %}Dashboard{% else %}Home{% endif %}</a></li>
+            {% if request.user.is_authenticated %}
+            <li><a href="{{ links_url }}" {% if request.path == links_url %}aria-current="page"{% endif %}>Links</a></li>
+            {% endif %}
             <li><a href="{{ pricing_url }}" {% if request.path == pricing_url %}aria-current="page"{% endif %}>Pricing</a></li>
             {% if request.user.is_authenticated %}
             <li><a href="{% url 'account_logout' %}">Sign out</a></li>

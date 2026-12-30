@@ -8,8 +8,8 @@
     <h1>You are on the {{ current.subscription.name }}</h1>
     <p class="muted" style="margin-top: 14px">Use Manage billing to change it, cancel it or see your invoices.</p>
     {% else %}
-    <h1>Choose how you pay</h1>
-    <p class="muted" style="margin-top: 14px">The plan is the same. Only the payment is different.</p>
+    <h1>Start free, get Pro when you need more</h1>
+    <p class="muted" style="margin-top: 14px">Monthly and yearly Pro are the same plan. Only the payment is different.</p>
     {% endif %}
 
     {% if has_billing %}
@@ -20,16 +20,30 @@
     {% endif %}
 
     <div class="prices">
+        <article class="price free">
+            <div class="price-head"><h2>Free</h2></div>
+            <p class="amount">$0</p>
+            <ul>
+                <li>{{ free_links }} short links</li>
+                <li>Total clicks for every link</li>
+            </ul>
+            {% if not user.is_authenticated %}
+            <a href="{% url 'account_signup' %}" class="btn btn-light">Create an account</a>
+            {% elif not current %}
+            <a href="{% url 'links' %}" class="btn btn-light">Your links</a>
+            {% endif %}
+        </article>
         {% for price in prices %}
         <article class="price {% if price.saving %}best{% endif %}">
             <div class="price-head">
                 <h2>{{ price.subscription.name }}: {{ price.get_interval_display }}</h2>
                 {% if price.saving %}<span class="saving">Save ${{ price.saving }}</span>{% endif %}
             </div>
-            <p class="amount">${{ price.price }} <span>/ {{ price.interval }}</span></p>
+            <p class="amount">${{ price.price|floatformat:"-2" }} <span>/ {{ price.interval }}</span></p>
             <ul>
-                <li>Access to the Pro page</li>
-                <li>One payment every {{ price.interval }}</li>
+                <li>Unlimited short links</li>
+                <li>Clicks per day for 30 days, and where they came from</li>
+                <li>A QR code for every link</li>
                 <li>Change or cancel in Manage billing</li>
             </ul>
             {% if not user.is_authenticated %}
