@@ -1,5 +1,6 @@
 from decouple import config
-from django.shortcuts import render
+from django.contrib import messages
+from django.shortcuts import redirect, render
 from django.contrib.auth.decorators import login_required
 from django.contrib.admin.views.decorators import staff_member_required
 from visits.models import PageVisit
@@ -48,4 +49,12 @@ def user_only_view(request,*args, **kwargs):
 
 @staff_member_required(login_url=LOGIN_URL)
 def staff_only_view(request, *args, **kwargs):
+    return render(request, "protected/user-only.html")
+
+
+@login_required
+def pro_only_view(request, *args, **kwargs):
+    if not request.user.has_perm("subscriptions.pro"):
+        messages.error(request, "This page is for the Pro plan.")
+        return redirect("pricing")
     return render(request, "protected/user-only.html")

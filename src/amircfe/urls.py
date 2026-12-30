@@ -21,7 +21,8 @@ from .views import (home_view,
                     about_view,
                     pw_protected_view,
                      user_only_view,
-                    staff_only_view)
+                    staff_only_view,
+                    pro_only_view)
 
 
 urlpatterns = [
@@ -38,4 +39,6 @@ urlpatterns = [
     path('protected/staff-only/' , staff_only_view),
     path('profiles/', include('profiles.urls')),#for accounts login and signing up
     path('home_page/', home_view),
+    path('', include('subscriptions.urls')),
+    path('protected/pro/', pro_only_view, name='pro_only'),
 ]

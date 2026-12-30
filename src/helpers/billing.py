@@ -7,6 +7,7 @@ logger = logging.getLogger(__name__)
 
 DJANGO_DEBUG = config("DJANGO_DEBUG", default = False, cast = bool)
 STRIPE_SECRET_KEY = config("STRIPE_SECRET_KEY", default = "", cast = str)
+STRIPE_WEBHOOK_SECRET = config("STRIPE_WEBHOOK_SECRET", default = "", cast = str)
 
 # A live key on a dev machine can move real money, so refuse to start.
 if "sk_live" in STRIPE_SECRET_KEY and DJANGO_DEBUG:
@@ -74,3 +75,45 @@ def create_price(
         return response
     stripe_id = response.id
     return stripe_id
+
+
+def create_checkout_session(customer_id, price_id, success_url, cancel_url):
+    """Return the URL of a Stripe-hosted payment page for one subscription."""
+    session = stripe.checkout.Session.create(
+        mode="subscription",
+        customer=customer_id,
+        line_items=[{"price": price_id, "quantity": 1}],
+        success_url=success_url,
+        cancel_url=cancel_url,
+    )
+    return session.url
+
+
+def create_portal_session(customer_id, return_url):
+    """Return the URL of the Stripe page where a customer manages their plan."""
+    session = stripe.billing_portal.Session.create(
+        customer=customer_id,
+        return_url=return_url,
+    )
+    return session.url
+
+
+def get_active_price_id(customer_id):
+    """Ask Stripe which price this customer is subscribed to right now.
+
+    Returns None if they have no subscription that should give access.
+    """
+    subscriptions = stripe.Subscription.list(customer=customer_id, status="all", limit=100)
+    for subscription in subscriptions.data:
+        if subscription.status in ("active", "trialing"):
+            # ["items"], not .items: StripeObject may treat .items as a method.
+            return subscription["items"].data[0].price.id
+    return None
+
+
+def read_webhook_event(payload, signature):
+    """Check that a webhook really came from Stripe, then return the event."""
+    if not STRIPE_WEBHOOK_SECRET:
+        # An empty secret is one that anybody can sign with.
+        raise ValueError("STRIPE_WEBHOOK_SECRET is not set")
+    return stripe.Webhook.construct_event(payload, signature, STRIPE_WEBHOOK_SECRET)
