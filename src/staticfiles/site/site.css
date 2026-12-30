@@ -59,6 +59,8 @@ p { margin: 0; }
 /* Messages */
 .messages { display: grid; gap: 8px; margin-top: 20px; }
 .message { padding: 14px 18px; border-radius: var(--radius); background: var(--blue-pale); font-weight: 600; }
+/* Account pages have a pale background, so the box is white there */
+.sheet .message { background: var(--white); }
 .message.error { background: #ffe4dc; color: #7a1d06; }
 
 /* Buttons and links */
