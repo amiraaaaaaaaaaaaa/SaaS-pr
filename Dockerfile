@@ -1,82 +1,25 @@
-# Set the python version as a build-time argument
-# with Python 3.12 as the default
-ARG PYTHON_VERSION=3.12-slim-bullseye
+ARG PYTHON_VERSION=3.12-slim-bookworm
 FROM python:${PYTHON_VERSION}
 
-# Create a virtual environment
-RUN python -m venv /opt/venv
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
 
-# Set the virtual environment as the current location
-ENV PATH=/opt/venv/bin:$PATH
-
-# Upgrade pip
-RUN pip install --upgrade pip
-
-# Set Python-related environment variables
-ENV PYTHONDONTWRITEBYTECODE 1
-ENV PYTHONUNBUFFERED 1
-
-# Install os dependencies for our mini vm (Postgres, Pillow, CairoSVG, gcc)
-RUN apt-get update && apt-get install -y --fix-missing \
-    libpq-dev \
-    libjpeg-dev \
-    libcairo2 \
-    gcc \
-    && rm -rf /var/lib/apt/lists/*
-
-# Create the mini vm's code directory
-RUN mkdir -p /code
-
-# Set the working directory to that same code directory
 WORKDIR /code
 
-# Copy the requirements file into the container
+# Requirements first, so Docker can reuse this step when only the code changes.
 COPY requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir -r /tmp/requirements.txt
 
-# copy the project code into the container's working directory
 COPY ./src /code
 
-# Install the Python project requirements
-RUN pip install -r /tmp/requirements.txt
-
-ARG DJANGO_SECRET_KEY
-ENV DJANGO_SECRET_KEY=${DJANGO_SECRET_KEY}
-
-ARG DJANGO_DEBUG=0
-ENV DJANGO_DEBUG=${DJANGO_DEBUG}
-
-
-# database isn't available during build
-
-
-# run any other commands that do not need the database
-# such as:
-
-RUN python manage.py vendor_pull
+# These steps need no database and no real secrets. Django only wants the key to
+# exist, so the real one is never stored in the image. It is set at runtime.
+RUN DJANGO_SECRET_KEY=build-only python manage.py vendor_pull
 # allauth_ui ships input.css, a Tailwind *source* file whose `@import "tailwindcss"`
 # the manifest storage cannot resolve. Only output.css is actually referenced.
-RUN python manage.py collectstatic --noinput --ignore=input.css
+RUN DJANGO_SECRET_KEY=build-only python manage.py collectstatic --noinput --ignore=input.css
 
-# set the Django default project name
-ARG PROJ_NAME="amircfe"
-
-# create a bash script to run the Django project
-# this script will execute at runtime when
-# the container starts and the database is available
-RUN printf "#!/bin/bash\n" > ./paracord_runner.sh && \
-    printf "RUN_PORT=\"\${PORT:-8000}\"\n\n" >> ./paracord_runner.sh && \
-    printf "python manage.py migrate --no-input\n" >> ./paracord_runner.sh && \
-    printf "gunicorn ${PROJ_NAME}.wsgi:application --bind \"[::]:\$RUN_PORT\"\n" >> ./paracord_runner.sh
-
-# make the bash script executable
-RUN chmod +x paracord_runner.sh
-
-# Clean up apt cache to reduce image size
-RUN apt-get remove --purge -y \
-    && apt-get autoremove -y \
-    && apt-get clean \
-    && rm -rf /var/lib/apt/lists/*
-
-# Run the Django project via the runtime script
-# when the container starts
-CMD ./paracord_runner.sh
+# Runs when the container starts and the database is available. If a migration
+# fails, stop here instead of serving the site with a wrong database.
+CMD python manage.py migrate --no-input && \
+    exec gunicorn amircfe.wsgi:application --bind "[::]:${PORT:-8000}"
